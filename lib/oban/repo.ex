@@ -231,7 +231,7 @@ defmodule Oban.Repo do
   defp expected_error?(%_{postgres: %{code: :lock_not_available}}), do: true
   defp expected_error?(%_{postgres: %{code: :serialization_failure}}), do: true
   defp expected_error?(%Exqlite.Error{message: message}) do
-    Regex.match?(~r/database is (locked|busy)/i, message)
+    Regex.match?(~r/database (is )?(locked|busy)/i, message)
   rescue
     ArgumentError -> false
   end
@@ -305,6 +305,20 @@ defmodule Oban.Repo do
       cond do
         not repo_unavailable?(conf, error) ->
           reraise error, __STACKTRACE__
+
+        attempt < @retry_opts[:retry] ->
+          jittery_sleep(attempt * @retry_opts[:delay])
+          dynamic_dispatch(conf, name, args, attempt + 1)
+
+        true ->
+          reraise error, __STACKTRACE__
+      end
+
+    error in Oban.Errors.database_errors() ->
+      cond do
+        expected_error?(error) and attempt < @retry_opts[:expected_retry] ->
+          jittery_sleep(@retry_opts[:expected_delay])
+          dynamic_dispatch(conf, name, args, attempt + 1)
 
         attempt < @retry_opts[:retry] ->
           jittery_sleep(attempt * @retry_opts[:delay])
