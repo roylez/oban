@@ -1,7 +1,7 @@
 defmodule Oban.Errors do
   @moduledoc false
 
-  @optional_errors for mod <- [MyXQL.Error, Postgrex.Error],
+  @optional_errors for mod <- [Exqlite.Error, MyXQL.Error, Postgrex.Error],
                        Code.ensure_loaded?(mod),
                        do: mod
 
